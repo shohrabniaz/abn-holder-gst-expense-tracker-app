@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Quarterly report · GST Expense Tracker{% endblock %}
+{% block content %}
+<h1>Quarterly BAS report</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<section class="card narrow">
+  <form method="get" action="/report" class="row">
+    <label>Financial year start
+      <input type="number" name="year" min="2000" max="2100" value="{{ year or 2026 }}" required>
+    </label>
+    <label>Quarter
+      <select name="quarter">
+        {% for q in [1,2,3,4] %}
+          <option value="{{ q }}" {% if quarter==q %}selected{% endif %}>Q{{ q }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="primary">Generate</button>
+  </form>
+</section>
+
+{% if report %}
+<section class="card">
+  <h2>{{ report.label }}</h2>
+  <section class="stats">
+    <div class="stat"><span class="num">${{ report.total_amount }}</span><span>Total expenses</span></div>
+    <div class="stat"><span class="num">${{ report.gst_inclusive_amount }}</span><span>GST-inclusive</span></div>
+    <div class="stat"><span class="num">${{ report.total_gst }}</span><span>GST (BAS 1B)</span></div>
+    <div class="stat"><span class="num">{{ report.count }}</span><span>Records</span></div>
+  </section>
+  <table>
+    <thead><tr><th>Category</th><th>Amount</th><th>GST</th><th>Count</th></tr></thead>
+    <tbody>
+      {% for c in report.categories %}
+      <tr><td>{{ c.category }}</td><td class="right">${{ c.amount }}</td><td class="right">${{ c.gst }}</td><td class="right">{{ c.count }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No expenses in this period.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p><a class="button" href="/report/pdf?year={{ report.fy_start_year }}&quarter={{ report.quarter }}">Download printable BAS PDF</a></p>
+</section>
+{% endif %}
+{% endblock %}

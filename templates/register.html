@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Register · GST Expense Tracker{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Register</h1>
+  <p class="muted">Your ABN is validated with the ATO checksum (and the ABR when configured).</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/register">
+    <label>Email
+      <input type="email" name="email" required autocomplete="email">
+    </label>
+    <label>ABN (11 digits)
+      <input type="text" name="abn" required inputmode="numeric" placeholder="51 824 753 556">
+    </label>
+    <label>Password (min 8 characters)
+      <input type="password" name="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <button type="submit" class="primary">Create account</button>
+  </form>
+  <p class="muted">Already registered? <a href="/login">Log in</a>.</p>
+</section>
+{% endblock %}

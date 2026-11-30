@@ -1,100 +1,172 @@
 # ABN Holder GST Expense Tracker App
 
-> **Portfolio / learning project.** This repository is a self-contained design pack and a small runnable prototype. It is intended to demonstrate how a GST/expense-tracking tool for Australian sole traders (ABN holders) could be scoped, designed and prototyped. It is **not** a production application and is not connected to the ATO or any real financial data.
+A web application for Australian sole traders and small businesses that hold an
+Australian Business Number (ABN). It lets you record business expenses, track
+the GST component of each expense, import sample transactions from a bank
+connection, and generate a printable quarterly BAS (Business Activity Statement)
+summary. GST is calculated as **1/11th of GST-inclusive expenses** at the
+standard 10% rate.
 
-## Overview
+> **Scope & honesty note.** This is a working application built from a project
+> brief, suitable as a portfolio piece and a solid starting point for a real
+> product. It is **not** connected to the ATO and does **not** lodge anything on
+> your behalf. The bank-import feature uses a **sandbox adapter that returns
+> clearly-labelled synthetic transactions** — no real open-banking provider is
+> wired up (that requires CDR accreditation and credentials). Any figures it
+> produces from sample data are illustrative, not real-world measurements.
 
-This project explores the design of an expense-tracking workflow for sole traders who hold an Australian Business Number (ABN) and need to keep GST-relevant records organised. The repository bundles the planning and design artefacts (a short report, a presentation and design notes) together with a minimal, dependency-light Python prototype that models the underlying "track items through a workflow" mechanic with a command-line interface and an optional local web console.
+## What it does
 
-The domain-specific analysis and scope live in the documents under `Final_Submission/`, `01_Design/` and `02_Evaluation/`. The code under `src/` is a generic, reusable record-tracking engine used to prototype the interaction, not a complete GST accounting implementation.
+Mapped to the original project brief:
 
-## Problem / context
+| Brief deliverable | Status in this repo |
+|---|---|
+| User registration/login with ABN verification | ✅ Email + password auth; ABN validated with the ATO modulus-89 checksum, with an optional ABR API lookup |
+| Manual expense entry (date, amount, category, GST Y/N, receipt photo) | ✅ Full form with validation and image/PDF receipt upload |
+| Bank account linking / auto-import via open banking | ⚠️ Sandbox adapter imports clearly-labelled **synthetic** transactions; real Basiq/Frollo integration is a documented extension point |
+| GST calculation (1/11th of GST-inclusive expenses) | ✅ `Decimal`-based engine, rounded to cents |
+| Quarterly summary report, printable PDF formatted for BAS | ✅ On-screen report + downloadable PDF (BAS label 1B) |
+| Dashboard showing spend by category | ✅ Totals and a per-category breakdown |
 
-Sole traders often record expenses in ad-hoc spreadsheets, which makes GST reporting and record-keeping error-prone. This project frames that problem, sets an MVP scope, and defines a security baseline suitable for handling financial records, then backs the design with a working prototype so the workflow can be demonstrated end to end.
-
-## Features
-
-What actually exists in this repository:
-
-- A small record-tracking engine (`src/engine.py`) with a JSON-backed store supporting create, list, status-update and summary operations.
-- A command-line interface (`src/cli.py`) that seeds sample data, runs the workflow and prints a JSON summary.
-- An optional zero-dependency local web console (`src/webapp.py`) for adding records and marking them done in the browser.
-- Sample seed data (`data/seed_records.json`) and a labelled synthetic baseline (`evidence/`).
-- A smoke test (`tests/test_smoke.py`) that exercises the run pipeline.
-- Design and evaluation artefacts: report, presentation and design notes under `Final_Submission/`, plus a scorecard under `02_Evaluation/`.
-
-## Repository structure
+## Architecture
 
 ```
-.
-├── 01_Design/           Design and method notes (DOCX)
-├── 02_Evaluation/       Evaluation scorecard (XLSX)
-├── Final_Submission/    Report, presentation and appendices
-├── automation/          run.ps1 convenience script (Windows PowerShell)
-├── data/                Sample seed records
-├── evidence/            Labelled synthetic baseline (JSON)
-├── src/                 Python package (engine, CLI, service, web console)
-├── tests/               Smoke test
-├── project_meta.json    Project metadata
-├── requirements.txt     Python dependencies
-└── README.md
+Browser ──HTML forms──▶ FastAPI (src/main.py) ──▶ SQLModel/SQLite (src/db.py, src/models.py)
+   │                         │
+   │                         ├── src/abn.py      ABN checksum + optional ABR lookup
+   │                         ├── src/auth.py     PBKDF2 password hashing, sessions
+   │                         ├── src/service.py  validation + expense/bank logic
+   │                         ├── src/gst.py      GST maths (1/11th)
+   │                         ├── src/reports.py  BAS quarter ranges + aggregation
+   │                         ├── src/bank.py     open-banking adapter (sandbox)
+   │                         └── src/pdf.py       reportlab BAS PDF
+   └──JSON API (/api/*)──────┘
 ```
 
-## Tech stack
+- **Framework:** FastAPI (ASGI), served by uvicorn.
+- **Templating / UI:** Jinja2 server-rendered pages + a small static CSS file. A
+  JSON API under `/api/*` mirrors the web actions for programmatic use and tests.
+- **Persistence:** SQLModel (SQLAlchemy + Pydantic) over SQLite by default; set
+  `GST_DATABASE_URL` to use PostgreSQL or another backend.
+- **Money:** stored as integer cents and computed with `decimal.Decimal` to avoid
+  floating-point rounding errors.
+- **Auth:** email/password with PBKDF2-HMAC-SHA256 hashing (standard library) and
+  signed session cookies (Starlette `SessionMiddleware`).
+- **Config:** environment variables prefixed `GST_` (see `.env.example`).
 
-- **Language:** Python 3.10+ (standard library only for runtime; `pyyaml` listed in `requirements.txt`).
-- **Interfaces:** command-line (`argparse`) and a local HTTP console (`http.server`).
-- **Storage:** JSON files on disk (no external database).
+### Repository layout
+
+```
+src/            FastAPI app, domain logic and the CLI
+templates/      Jinja2 HTML templates
+static/         CSS
+tests/          pytest suite (unit + API integration)
+data/           Sample seed data (legacy record-tracking demo)
+evidence/       Labelled synthetic baseline (not real measurements)
+01_Design/, 02_Evaluation/, Final_Submission/   Original design/portfolio docs
+Dockerfile, .github/workflows/ci.yml, .env.example
+```
+
+> The original design pack (`Final_Submission/`, `01_Design/`, `02_Evaluation/`,
+> `evidence/`) and the legacy record-tracking demo (`src/engine.py`,
+> `python -m src.cli run`) are retained unchanged for provenance.
 
 ## Getting started
 
-Requires Python 3.10 or newer.
+Requires Python 3.10+.
 
 ```bash
-# (optional) create and activate a virtual environment
 python -m venv .venv
-source .venv/bin/activate        # on Windows: .\.venv\Scripts\Activate.ps1
+source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
 
-pip install -r requirements.txt
+pip install -r requirements.txt    # add -r requirements-dev.txt for tooling
 
-# run the automation against the sample data
-python -m src.cli run
+cp .env.example .env               # then edit GST_SECRET_KEY
 
-# print the package version
-python -m src.cli version
+# create a demo account pre-filled with labelled synthetic data (optional)
+python -m src.cli seed-demo        # -> demo@example.com / demopassword
 
-# run the smoke test
-python tests/test_smoke.py
+# run the app
+python -m src.cli serve            # http://127.0.0.1:8000
 ```
 
-On Windows you can run the whole flow with the helper script:
+Open <http://127.0.0.1:8000>, register with a valid 11-digit ABN (the ATO test
+ABN `51 824 753 556` works), add expenses, optionally import the sample bank
+transactions, then visit **Reports** to generate and download a quarterly BAS
+PDF.
 
-```powershell
-.\automation\run.ps1
-```
-
-## Usage
-
-`python -m src.cli run` seeds the records from `data/seed_records.json`, advances the first records through the workflow and writes a summary to `output/` (git-ignored). The JSON summary is also printed to stdout.
-
-To explore the records interactively, start the local web console:
+### Useful commands
 
 ```bash
-python -m src.webapp
+python -m src.cli serve [--host H] [--port P] [--reload]
+python -m src.cli seed-demo        # demo user + synthetic expenses
+python -m src.cli init-db          # create tables only
+python -m src.cli version
 ```
 
-Then open `http://127.0.0.1:8765` to add records and mark them done.
+## API
 
-## Project status & limitations
+| Method & path | Purpose |
+|---|---|
+| `GET /api/health` | Liveness/version check |
+| `GET /api/abn/validate?abn=` | Validate an ABN (checksum, and ABR when configured) |
+| `POST /api/register` | Create account (`email`, `password`, `abn`) |
+| `POST /api/login` / `POST /api/logout` | Session auth |
+| `GET/POST /api/expenses` | List / create expenses |
+| `POST /api/bank/import` | Import sandbox (synthetic) transactions |
+| `GET /api/report?year=&quarter=` | Quarterly BAS summary (JSON) |
+| `GET /report/pdf?year=&quarter=` | Download the BAS PDF |
 
-- **Status:** prototype / portfolio piece. The runnable code demonstrates the workflow mechanic only; it is a generic record-tracking engine rather than a full GST accounting system.
-- The baseline figures in `evidence/` are **labelled synthetic data**, not measurements from real usage.
-- There is no integration with the ATO, banking data or any real tax calculation.
-- The design documents describe intended scope; not every described capability is implemented in code.
+Interactive OpenAPI docs are available at `/docs` when the server is running.
 
-## Security notes
+## Testing
 
-The prototype stores records in local JSON files and includes no authentication; it is meant for local, single-user demonstration only. No real financial data, secrets or tenant credentials are included in the repository.
+```bash
+pip install -r requirements-dev.txt
+ruff check src tests      # lint
+pytest                    # unit + API integration tests
+```
+
+The suite covers ABN validation, GST maths, BAS quarter logic and aggregation,
+input validation, and the full register → add expense → report → PDF flow using
+an isolated temporary database per test.
+
+## Deployment
+
+A `Dockerfile` is included. The container runs as a non-root user and stores its
+SQLite database and uploads under `/app/output` (mount a volume to persist).
+
+```bash
+docker build -t gst-expense-tracker .
+docker run --rm -p 8000:8000 \
+  -e GST_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')" \
+  -v "$PWD/output:/app/output" \
+  gst-expense-tracker
+```
+
+For production, set a strong `GST_SECRET_KEY`, point `GST_DATABASE_URL` at a
+managed database, serve behind HTTPS, and run multiple uvicorn workers (e.g.
+`uvicorn src.main:app --workers 4`). CI (GitHub Actions) runs ruff and pytest on
+Python 3.10 and 3.12 for every push and pull request.
+
+## Limitations & honest caveats
+
+- **No ATO integration.** Reports are for your own record-keeping; nothing is
+  lodged. Always verify figures before preparing a real BAS.
+- **Bank import is synthetic.** The default `sandbox` provider returns fabricated,
+  clearly-labelled sample transactions. Integrating a CDR-accredited aggregator
+  (Basiq, Frollo) requires accreditation, credentials and a consent flow, and is
+  intentionally out of scope here.
+- **ABR lookup is optional.** Without a configured `GST_ABR_API_GUID` the app
+  validates ABNs offline via the checksum only; it does not confirm the ABN is
+  active or that the entity name matches.
+- **GST handling is simplified.** It assumes the standard 10% rate on
+  GST-inclusive expenses and does not model GST-free/input-taxed items,
+  apportionment, or capital-purchase rules. Not a substitute for professional
+  tax advice.
+- **Single-tenant simplicity.** SQLite by default and cookie sessions are fine
+  for a demo or small deployment; scale the database and session store for
+  heavier use.
 
 ## License
 

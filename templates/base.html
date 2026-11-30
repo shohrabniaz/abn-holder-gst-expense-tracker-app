@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}GST Expense Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/dashboard">GST Expense Tracker</a>
+    <nav>
+      {% if request.session.get('user_id') %}
+        <a href="/dashboard">Dashboard</a>
+        <a href="/report">Reports</a>
+        <form method="post" action="/logout" class="inline">
+          <button type="submit" class="link">Log out</button>
+        </form>
+      {% else %}
+        <a href="/login">Log in</a>
+        <a href="/register">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <p>Portfolio prototype for Australian ABN holders. GST = 1/11th of GST-inclusive expenses.
+       Not connected to the ATO; figures are not lodged automatically.</p>
+  </footer>
+</body>
+</html>

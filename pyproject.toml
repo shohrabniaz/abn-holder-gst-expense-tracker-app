@@ -1,0 +1,20 @@
+[project]
+name = "abn-holder-gst-expense-tracker-app"
+version = "2.0.0"
+description = "GST expense tracker for Australian ABN holders (portfolio prototype)."
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]  # FastAPI uses function calls (Depends, Form) as argument defaults.
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -15,7 +15,7 @@
     ]
   },
   "has_automation": true,
-  "entry": "python -m src.cli run",
+  "entry": "python -m src.cli serve",
   "generatedUtc": "2026-11-09T13:17:40.526339+00:00",
   "project_specific": true
 }
