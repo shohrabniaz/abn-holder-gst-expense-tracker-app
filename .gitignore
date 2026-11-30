@@ -10,3 +10,7 @@ Speaker_Only/
 .sixth/
 .venv/
 output/
+*.db
+.pytest_cache/
+.ruff_cache/
+.coverage
