@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · GST Expense Tracker{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p class="muted">{{ user.entity_name or user.email }} &middot; ABN {{ user.abn }}</p>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<section class="stats">
+  <div class="stat"><span class="num">${{ summary.total_amount }}</span><span>Total expenses</span></div>
+  <div class="stat"><span class="num">${{ summary.total_gst }}</span><span>GST on purchases</span></div>
+  <div class="stat"><span class="num">{{ summary.count }}</span><span>Records</span></div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>Add expense</h2>
+    <form method="post" action="/expenses" enctype="multipart/form-data">
+      <label>Date<input type="date" name="spent_on" required></label>
+      <label>Description<input type="text" name="description" maxlength="300" required></label>
+      <label>Amount (GST-inclusive, AUD)<input type="number" name="amount" step="0.01" min="0.01" required></label>
+      <label>Category
+        <select name="category">
+          {% for c in categories %}<option value="{{ c.value }}">{{ c.value }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="gst_included" value="on" checked> GST included</label>
+      <label>Receipt (optional)<input type="file" name="receipt" accept=".jpg,.jpeg,.png,.pdf,.webp,.gif"></label>
+      <button type="submit" class="primary">Add expense</button>
+    </form>
+    <form method="post" action="/bank/import" class="mt">
+      <button type="submit">Import sample bank transactions (synthetic)</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Spend by category</h2>
+    {% if breakdown %}
+      <ul class="bars">
+        {% for c in breakdown %}
+        <li>
+          <div class="bar-label"><span>{{ c.category }}</span><span>${{ c.amount }}</span></div>
+          <div class="bar"><div class="bar-fill" style="width: {{ (c.amount|float / max_amount * 100)|round(1) }}%"></div></div>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No expenses yet. Add one or import the sample data.</p>
+    {% endif %}
+    <p><a href="/report">Generate a quarterly BAS report &rarr;</a></p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Expenses</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>GST</th><th>Source</th><th>Receipt</th></tr></thead>
+    <tbody>
+    {% for e in expenses %}
+      <tr>
+        <td>{{ e.spent_on }}</td>
+        <td>{{ e.description }}</td>
+        <td>{{ e.category.value }}</td>
+        <td class="right">${{ e.amount }}</td>
+        <td class="right">{% if e.gst_included %}yes{% else %}&mdash;{% endif %}</td>
+        <td>{{ e.source }}</td>
+        <td>{% if e.receipt_path %}<a href="/receipts/{{ e.receipt_path.split('/')[-1] }}">view</a>{% else %}&mdash;{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">No expenses recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
